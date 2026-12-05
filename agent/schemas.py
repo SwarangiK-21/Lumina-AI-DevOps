@@ -39,6 +39,7 @@ class AgentState(TypedDict):
     safety_issues: list[str]                            # Risky commands in the final solution
     redactions: list[str]                               # Kind of each secret masked in the input
     injection_warnings: list[str]                       # Instruction-like phrases found in the input
+    models_used: list[str]                              # Each model that answered, set when the run ends
 
 
 def initial_state(
