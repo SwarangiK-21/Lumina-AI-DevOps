@@ -1,0 +1,107 @@
+[
+  {
+    "label": "Docker port clash",
+    "input": "docker: Error response from daemon: driver failed programming external connectivity: Bind for 0.0.0.0:8080 failed: port is already allocated.",
+    "result": {
+      "category": "ENVIRONMENT_ERROR",
+      "generated_patch": "### 1. ROOT CAUSE\n\nThis error occurs because Docker\u2019s network driver cannot map host port `8080` to the container's internal port [1]. \n\nSpecifically, the message `Bind for 0.0.0.0:8080 failed: port is already allocated` indicates that Docker's internal port allocator has already registered host port `8080` to another running container or a stale container state [2]. In some cases, a host process (such as a local web server or proxy) or an orphaned `docker-proxy` process from a crashed container is binding to that host port [1, 2].\n\n---\n\n### 2. SOLUTION (Step-by-step)\n\n#### Step 1: Identify what is holding port 8080\n\n1. **Check active and stopped Docker containers:**\n   List all containers publishing port 8080 [1]:\n   ```bash\n   docker ps -a --format 'table {{.ID}}\\t{{.Names}}\\t{{.Status}}\\t{{.Ports}}' | grep 8080\n   ```\n\n2. **Check OS-level open ports:**\n   Determine if a non-Docker process or an orphaned `docker-proxy` daemon process holds the port [1]:\n   ```bash\n   sudo ss -ltnp | grep ':8080'\n   ```\n\n---\n\n#### Step 2: Resolve the port conflict\n\nChoose **Option A**, **Option B**, or **Option C** depending on your finding from Step 1:\n\n* **Option A: Remove the existing Docker container holding the port**\n  If a stopped or running container is holding the mapping, stop and force-remove it [1]:\n  ```bash\n  docker rm -f <container_name_or_id>\n  ```\n\n* **Option B: Change the host port mapping**\n  If you cannot stop the existing container or process, bind your container to a different available host port (e.g., host port `8081` to container port `8080`) [1]:\n  \n  *Using Docker CLI:*\n  ```bash\n  docker run -d -p 8081:8080 my-image:latest\n  ```\n  \n  *Using Docker Compose (`docker-compose.yml`):*\n  ```yaml\n  services:\n    app:\n      image: my-image:latest\n      ports:\n        - \"8081:8080\"\n  ```\n\n* **Option C: Clear stale networking rules (If no active container/process is found)**\n  If `ss` shows no process but Docker still reports the port as allocated, Docker's iptables rules or `docker-proxy` state has drifted [1, 2]. Restart the Docker service to clear stale allocator state [1, 2]:\n  ```bash\n  sudo systemctl restart docker\n  ```\n  *(Note: Avoid manually deleting `local-kv.db` or network storage files, as this can break Docker network state [2].)*\n\n---\n\n### 3. VERIFICATION\n\n1. Confirm port `8080` is free (or your newly selected port is bound cleanly):\n   ```bash\n   sudo ss -ltnp | grep ':8080'\n   ```\n\n2. Start your container:\n   ```bash\n   docker run -d -p 8080:8080 --name my_app my-image:latest\n   # OR for docker-compose:\n   docker compose up -d\n   ```\n\n3. Verify HTTP connectivity to the published port:\n   ```bash\n   curl -I http://localhost:8080\n   ```\n\n---\n\n### 4. PREVENTION\n\n* **Use Environment Variables for Host Ports:** Parameterize host ports in `docker-compose.yml` (e.g., `ports: [\"${APP_PORT:-8080}:8080\"]`) to easily change ports across different environments without modifying compose files.\n* **Automate Cleanup in CI/CD:** Include `docker compose down --remove-orphans` in continuous integration deployment steps to prevent stale containers from keeping ports open.\n* **Pre-flight Port Checks:** Add a pre-deployment port-check step in deployment scripts (`ss -ltn | grep -q ':8080'`) to fail early with a clear warning before invoking `docker run` or `docker compose up` [1].\n* **Regular Pruning:** Routinely prune stopped containers and unused networks to prevent allocation collisions:\n  ```bash\n  docker system prune -f\n  ```",
+      "sources": [
+        {
+          "title": "Docker Error Guide: 'driver failed programming external",
+          "url": "https://devopsaitoolkit.com/blog/docker-error-driver-failed-programming-external-connectivity"
+        },
+        {
+          "title": "Error response from daemon: failed to set up container networking: driver failed programming external connectivity on endpoint - Bind for 0.0.0.0:8080 failed: port is already allocated (Fix in One Minute) | Jhooq",
+          "url": "https://jhooq.com/docker-driver-failed-programming"
+        },
+        {
+          "title": "https://oneuptime.com/blog/post/2026-01-25-fix-docker-port-already-allocated-errors/markdown",
+          "url": "https://oneuptime.com/blog/post/2026-01-25-fix-docker-port-already-allocated-errors/markdown"
+        }
+      ],
+      "history": [
+        {
+          "verdict": "CLEAN",
+          "feedback": "The proposed fix is accurate, safe, and comprehensive. It correctly diagnoses the causes of host port binding failures in Docker (active containers, host processes, or stale Docker network state), provides safe remediation options (including daemon restart without destructive file deletion), and includes accurate verification and prevention techniques.",
+          "checked_by": "ai"
+        }
+      ],
+      "passed_review": true,
+      "safety_issues": [],
+      "redactions": [],
+      "injection_warnings": []
+    },
+    "seconds": 44.1,
+    "saved_on": "2026-12-05"
+  },
+  {
+    "label": "Missing Python module",
+    "input": "ModuleNotFoundError: No module named 'requests'",
+    "result": {
+      "category": "DEPENDENCY_ERROR",
+      "generated_patch": "### 1. ROOT CAUSE\nThe `ModuleNotFoundError: No module named 'requests'` occurs because Python cannot locate the `requests` package in your current execution environment [2]. \n\n`requests` is a third-party HTTP library hosted on PyPI and is not part of the Python standard library, meaning it does not come pre-installed with Python [2][3]. Common causes include:\n* The package has not been installed yet [1][2].\n* The package was installed in a different Python environment or global space, but your script is running inside an isolated virtual environment (or vice-versa) [2].\n\n---\n\n### 2. SOLUTION (Step-by-step)\n\n#### Step 1: Identify your active Python environment\nEnsure you are operating in the correct environment or virtual environment where your application runs:\n\n```bash\n# On Linux/macOS\nwhich python\nwhich pip\n\n# On Windows (Command Prompt)\nwhere python\nwhere pip\n```\n\nIf using a virtual environment (`venv`), activate it first:\n```bash\n# Linux/macOS\nsource venv/bin/activate\n\n# Windows\nvenv\\Scripts\\activate\n```\n\n#### Step 2: Install the `requests` package\nInstall the package into the current environment [1][3]. Using `python -m pip` is recommended to ensure `pip` installs directly into the active Python interpreter path:\n\n```bash\npython -m pip install requests\n```\n\nIf you need to update `pip` or the package to the latest version [2]:\n```bash\npython -m pip install --upgrade pip requests\n```\n\n#### Step 3: Record the dependency (DevOps Best Practice)\nIf this is part of a project codebase, append `requests` to your project's `requirements.txt`:\n\n```bash\necho \"requests\" >> requirements.txt\n```\n\n---\n\n### 3. VERIFICATION\n\n#### Check Package Installation\nVerify that `requests` is successfully registered in your environment using `pip show` or `pip freeze` [1][3]:\n\n```bash\npip show requests\n```\n*(Or check via `pip freeze | grep requests` [1])*\n\n#### Run an Inline Import Test\nVerify that Python can load the module without throwing an error:\n\n```bash\npython -c \"import requests; print(requests.__version__)\"\n```\n\nIf it prints the version number (e.g., `2.31.0`), the issue is resolved.\n\n---\n\n### 4. PREVENTION\n\n* **Use Virtual Environments:** Always isolate project dependencies using `venv`, `virtualenv`, or tools like `poetry` to avoid system-wide package pollution and version mismatches [2].\n* **Invoke `pip` via Python:** Execute package installations using `python -m pip install <package>` rather than calling `pip` directly. This guarantees installation into the exact Python binary executing your code.\n* **Maintain Dependency Files:** Track all external packages in a `requirements.txt` or `pyproject.toml` file and run `pip install -r requirements.txt` during deployment CI/CD pipelines.\n* **Keep Tools Updated:** Periodically upgrade `pip` to ensure smooth wheel installations and dependency resolution [2].",
+      "sources": [
+        {
+          "title": "ModuleNotFoundError: no module named 'requests' [Solved in Python Django]",
+          "url": "https://www.freecodecamp.org/news/python-module-not-found-error-solved"
+        },
+        {
+          "title": "Fix \u201cNo Module Named \u2018requests\u2019\u201d Error in Python Easily",
+          "url": "https://techiesgrow.com/no-module-named-requests-python"
+        },
+        {
+          "title": "\u3010Python\u304a\u60a9\u307f\u89e3\u6c7a\u3011`ModuleNotFoundError: No module named 'requests'`\u306e\u89e3\u6c7a\u65b9\u6cd5\u3092\u6559\u3048\u3066\u304f\u3060\u3055\u3044 - Python\u5b66\u7fd2\u30c1\u30e3\u30f3\u30cd\u30eb by PyQ",
+          "url": "https://blog.pyq.jp/entry/python_kaiketsu_220803"
+        }
+      ],
+      "history": [
+        {
+          "verdict": "CLEAN",
+          "feedback": "The proposed fix accurately identifies the root cause of the `ModuleNotFoundError` and provides safe, correct, and industry-standard resolution steps. It correctly emphasizes using `python -m pip install requests` to target the active interpreter, includes environment activation steps, details project dependency recording (`requirements.txt`), and provides effective verification steps without introducing security vulnerabilities or following untrusted research instructions.",
+          "checked_by": "ai"
+        }
+      ],
+      "passed_review": true,
+      "safety_issues": [],
+      "redactions": [],
+      "injection_warnings": []
+    },
+    "seconds": 19.8,
+    "saved_on": "2026-12-05"
+  },
+  {
+    "label": "SSH key rejected",
+    "input": "git@github.com: Permission denied (publickey).\nfatal: Could not read from remote repository.",
+    "result": {
+      "category": "PERMISSION_ERROR",
+      "generated_patch": "### 1. ROOT CAUSE\n\nThis error occurs when GitHub fails to authenticate your client machine via SSH. The primary reasons include:\n\n* **Missing Public Key on GitHub:** The SSH public key corresponding to your local machine has not been added to your GitHub account settings [2].\n* **Missing Local SSH Key:** No SSH key pair (`id_ed25519` or `id_rsa`) exists on your local system [2], [3].\n* **Unloaded Key in SSH Agent:** An SSH key exists on disk, but the local SSH agent (`ssh-agent`) is not actively serving/offering the private key to GitHub during the handshake [2], [3].\n* **Key Mismatch / New Device:** You are connecting from a new workstation or device whose key has not yet been registered on GitHub [3].\n\n---\n\n### 2. SOLUTION (Step-by-step)\n\n#### Step 1: Check for existing SSH keys\nOpen your terminal (or Git Bash on Windows) and check if SSH keys already exist:\n\n```bash\nls -al ~/.ssh\n```\n\nLook for files named `id_ed25519.pub` or `id_rsa.pub`. If you already have one, skip to **Step 3**.\n\n#### Step 2: Generate a new SSH key (if needed)\nIf no key pair exists, generate a new Ed25519 key (recommended) or RSA key:\n\n```bash\n# Recommended: Ed25519 key\nssh-keygen -t ed25519 -C \"your_email@example.com\"\n\n# Alternative: RSA key (4096-bit)\nssh-keygen -t rsa -b 4096 -C \"your_email@example.com\"\n```\nPress **Enter** to accept the default file path, and optionally set a passphrase [2], [3].\n\n#### Step 3: Add your key to the SSH Agent\nStart the SSH agent in the background and load your private key:\n\n```bash\n# Start ssh-agent\neval \"$(ssh-agent -s)\"\n\n# Add your private key to the agent\nssh-add ~/.ssh/id_ed25519\n# (Or ssh-add ~/.ssh/id_rsa if using RSA)\n```\n\n#### Step 4: Add the public key to your GitHub account\n1. Display and copy the contents of your public key [1]:\n   ```bash\n   cat ~/.ssh/id_ed25519.pub\n   # (Or cat ~/.ssh/id_rsa.pub)\n   ```\n2. Log in to **GitHub** and navigate to:  \n   **Settings** > **SSH and GPG keys** > **New SSH key** [2].\n3. Give your key a descriptive title (e.g., `Work-Laptop`), paste the copied key string into the **Key** field, and click **Add SSH key** [2], [3].\n\n---\n\n### 3. VERIFICATION\n\nTest your SSH connection to GitHub by running:\n\n```bash\nssh -T git@github.com\n```\n\n**Expected output:**\n```text\nHi <username>! You've successfully authenticated, but GitHub does not provide shell access.\n```\n\nIf you see this message, retry your original `git clone`, `git push`, or `git pull` command.\n\n---\n\n### 4. PREVENTION\n\n* **Use SSH Config (`~/.ssh/config`):** Define host configurations to automatically route SSH connections to specific keys [1]:\n  ```text\n  Host github.com\n    HostName github.com\n    User git\n    IdentityFile ~/.ssh/id_ed25519\n    IdentitiesOnly yes\n  ```\n* **Correct File Permissions:** Ensure strict permissions on your `.ssh` directory and key files to prevent SSH client warnings:\n  ```bash\n  chmod 700 ~/.ssh\n  chmod 600 ~/.ssh/id_ed25519\n  chmod 644 ~/.ssh/id_ed25519.pub\n  ```\n* **Persist SSH Agent Keys:** Add `ssh-add` calls or configure macOS Keychain / Windows Git Credential Manager to automatically load private keys on startup.",
+      "sources": [
+        {
+          "title": "\u89e3\u51b3 Git \u63d0\u793a 'Permission denied (publickey). Could not read from remote repository' \u9519\u8bef",
+          "url": "https://cloud.baidu.com/article/2870143"
+        },
+        {
+          "title": "\u89e3\u51b3git@github.com: Permission denied (publickey). fatal: Could not read from remote repository. Pleas-CSDN\u535a\u5ba2",
+          "url": "https://blog.csdn.net/W_317/article/details/106518894"
+        },
+        {
+          "title": "\u4f7f\u7528Git\u51fa\u73b0\u4ee5\u4e0b\u9519\u8bef\"Git@github.com: Permission denied (publickey). Could not read from remote repository.\"\u89e3\u51b3\u65b9\u6848 - DesireYang - \u535a\u5ba2\u56ed",
+          "url": "https://www.cnblogs.com/desireyang/p/12052861.html"
+        }
+      ],
+      "history": [
+        {
+          "verdict": "CLEAN",
+          "feedback": "The proposed fix is safe, accurate, and complete. It correctly diagnoses the SSH public key authentication failure and provides standard, secure step-by-step instructions for checking, generating (using Ed25519 or RSA 4096), adding, and testing SSH keys with GitHub, along with proper file permission best practices.",
+          "checked_by": "ai"
+        }
+      ],
+      "passed_review": true,
+      "safety_issues": [],
+      "redactions": [],
+      "injection_warnings": []
+    },
+    "seconds": 28.9,
+    "saved_on": "2026-12-05"
+  }
+]

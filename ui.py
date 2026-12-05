@@ -1,7 +1,11 @@
 """LUMINA web interface."""
 
+import json
 import logging
+import os
+import threading
 import time
+from datetime import date
 from pathlib import Path
 
 import streamlit as st
@@ -14,6 +18,9 @@ logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
 logger = logging.getLogger(__name__)
 
 STYLE_PATH = Path(__file__).parent / "assets" / "style.css"
+EXAMPLES_PATH = Path(__file__).parent / "assets" / "examples.json"
+
+MAX_INPUT_CHARS = 5000
 
 STEPS = (
     ("classifier", "Classify", "Pick the error type"),
@@ -22,17 +29,50 @@ STEPS = (
     ("reviewer", "Review", "Safety rules and AI check"),
 )
 
-EXAMPLES = {
-    "Docker port clash": "docker: Error response from daemon: driver failed programming external connectivity: "
-                         "Bind for 0.0.0.0:8080 failed: port is already allocated.",
-    "Missing Python module": "ModuleNotFoundError: No module named 'requests'",
-    "SSH key rejected": "git@github.com: Permission denied (publickey).\nfatal: Could not read from remote repository.",
-}
+EXAMPLES = json.loads(EXAMPLES_PATH.read_text(encoding="utf-8"))
 
 
-def use_example(text: str) -> None:
-    """Put an example error in the input box."""
-    st.session_state.error_input = text
+def demo_limit() -> int:
+    """Return the daily cap on live runs for a public demo, or 0 for none."""
+    return int(os.getenv("LUMINA_DEMO_DAILY_LIMIT", "0"))
+
+
+@st.cache_resource
+def live_run_counter() -> dict:
+    """Count live runs per day, shared by every visitor to this server."""
+    return {"day": date.today(), "count": 0, "lock": threading.Lock()}
+
+
+def live_runs_left(limit: int, use_one: bool = False) -> int:
+    """Return how many live runs remain today, after using one if asked and one is left."""
+    counter = live_run_counter()
+
+    with counter["lock"]:
+        if counter["day"] != date.today():
+            counter["day"], counter["count"] = date.today(), 0
+
+        left = max(0, limit - counter["count"])
+        if use_one and left:
+            counter["count"] += 1
+        return left
+
+
+def take_live_run(limit: int) -> bool:
+    """Use one of today's live runs, or return False if none are left."""
+    return not limit or live_runs_left(limit, use_one=True) > 0
+
+
+def use_example(example: dict) -> None:
+    """Put an example error in the input box, with its saved result if any."""
+    st.session_state.error_input = example["input"]
+    st.session_state.pop("outcome", None)
+
+    if "result" in example:
+        st.session_state.outcome = {
+            "result": example["result"],
+            "seconds": example["seconds"],
+            "saved_on": example["saved_on"],
+        }
 
 
 def clear_page() -> None:
@@ -119,11 +159,14 @@ def show_failure(failure: Exception) -> None:
             st.code(message)
 
 
-def show_result(result: dict, seconds: float) -> None:
+def show_result(result: dict, seconds: float, saved_on: str | None = None) -> None:
     """Show the verdict, the fix and the evidence behind it."""
     history = result["history"]
     sources = result["sources"]
     passed = result["passed_review"]
+
+    if saved_on:
+        st.info(f"**Saved result** from a real run on {saved_on}, shown instantly. Click **Analyze error** to run it live.")
 
     if result["redactions"]:
         st.info(f"**Masked before sending:** {describe(result['redactions'])}. Gemini and Tavily never saw them.")
@@ -208,22 +251,42 @@ st.caption(
 )
 
 example_columns = st.columns(len(EXAMPLES))
-for column, (label, text) in zip(example_columns, EXAMPLES.items(), strict=True):
-    column.button(label, key=f"example_{label}", on_click=use_example, args=(text,), use_container_width=True)
+for column, example in zip(example_columns, EXAMPLES, strict=True):
+    column.button(
+        example["label"],
+        key=f"example_{example['label']}",
+        on_click=use_example,
+        args=(example,),
+        use_container_width=True,
+    )
 
 analyze_column, clear_column = st.columns([4, 1])
 submitted = analyze_column.button("Analyze error", key="analyze_button", type="primary", use_container_width=True)
 clear_column.button("Clear", key="clear_button", on_click=clear_page, use_container_width=True)
+
+limit = demo_limit()
+if limit:
+    st.caption(
+        f"Public demo: {live_runs_left(limit)} of {limit} live runs left today for all visitors. "
+        "The examples above show saved results and use none."
+    )
 
 progress = st.empty()
 
 if submitted:
     st.session_state.pop("outcome", None)
 
-    if error_input.strip():
-        st.session_state.outcome = analyze(error_input, progress)
-    else:
+    if not error_input.strip():
         st.warning("Paste an error first.")
+    elif len(error_input) > MAX_INPUT_CHARS:
+        st.warning(f"That error is {len(error_input):,} characters. Paste the most relevant {MAX_INPUT_CHARS:,} or fewer.")
+    elif not take_live_run(limit):
+        st.warning(
+            "**Today's live runs for this demo are used up.** Try the examples above, which show saved "
+            "results from real runs, or run LUMINA yourself from its GitHub repository."
+        )
+    else:
+        st.session_state.outcome = analyze(error_input, progress)
 
 outcome = st.session_state.get("outcome")
 
@@ -232,6 +295,6 @@ if outcome:
     if "failure" in outcome:
         show_failure(outcome["failure"])
     else:
-        show_result(outcome["result"], outcome["seconds"])
+        show_result(outcome["result"], outcome["seconds"], outcome.get("saved_on"))
 
 st.caption(f"LUMINA proposes fixes and never runs them. Model: {MODEL_NAME}")

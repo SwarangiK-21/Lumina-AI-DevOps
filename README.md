@@ -182,6 +182,8 @@ docker build -t lumina .
 docker run --env-file .env -p 8501:8501 lumina
 ```
 
+**Running a public demo**: the three example buttons show saved results from real runs, so they load instantly and use no quota. Set `LUMINA_DEMO_DAILY_LIMIT=3` to cap live runs per day for all visitors combined, so a public link cannot use up the free-tier quota; input is limited to 5,000 characters. Refresh the saved examples with `python -m scripts.save_examples --refresh`. The `Deploy demo` workflow copies the app to a Hugging Face Space after each change to `main` once the repository has an `HF_TOKEN` secret and an `HF_SPACE` variable.
+
 ---
 
 ## 🧪 Development
