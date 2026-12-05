@@ -125,6 +125,9 @@ def show_result(result: dict, seconds: float) -> None:
     sources = result["sources"]
     passed = result["passed_review"]
 
+    if fallbacks := [model for model in result.get("models_used", []) if model != MODEL_NAME]:
+        st.info(f"**{MODEL_NAME} was busy**, so part of this answer came from the fallback model {fallbacks[0]}.")
+
     if result["redactions"]:
         st.info(f"**Masked before sending:** {describe(result['redactions'])}. Gemini and Tavily never saw them.")
 

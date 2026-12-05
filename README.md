@@ -213,7 +213,7 @@ docs/         Screenshots
 - "Passed review" means the safety rules and an AI approved the written fix. The fix has not been run or tested.
 - The safety rules only know the dangers they list. A dangerous command they do not cover can still pass if the AI reviewer misses it.
 - The benchmark uses hand-written cases and keyword rules, so its scores are a rough guide, not proof of correctness.
-- Each run makes 4 to 7 Gemini requests. A free-tier key with a limit of 20 requests a day allows only a few runs.
+- Each run makes 4 to 7 Gemini requests. A free-tier key with a limit of 20 requests a day allows only a few runs. When Gemini 3.6 Flash is overloaded or out of daily quota, LUMINA switches to Gemini 3.5 Flash-Lite, which has its own quota but gives simpler answers; the UI says when this happens. Benchmarks turn the fallback off so every result comes from one model.
 - Pasted logs are sent to Gemini and Tavily. Common secrets are masked first, but unfamiliar secret formats, passwords shorter than 8 characters in `name: value` form, and other private data such as names, hostnames or IP addresses are not. Remove those yourself.
 - The prompt-injection defence lowers the risk but cannot remove it: a model can still follow a cleverly worded instruction, and the detector only knows common phrasings.
 - LUMINA cannot see your code, config or live systems.
@@ -223,7 +223,7 @@ docs/         Screenshots
 ## 🛠️ Tech Stack
 
 - **Orchestration**: [LangGraph](https://github.com/langchain-ai/langgraph)
-- **LLM**: Google Gemini 3.6 Flash
+- **LLM**: Google Gemini 3.6 Flash, with Gemini 3.5 Flash-Lite as a fallback
 - **Search**: Tavily AI
 - **Validation**: Pydantic
 - **Interface**: Streamlit

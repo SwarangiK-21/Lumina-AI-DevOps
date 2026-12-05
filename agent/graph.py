@@ -5,6 +5,7 @@ from collections.abc import Callable
 from langgraph.graph import END, START, StateGraph
 
 from agent.injection import defence_on, find_injection
+from agent.llm import models_used, start_tracking_models
 from agent.nodes import (
     classifier_node,
     coder_node,
@@ -55,6 +56,7 @@ def run_agent(error: str, on_step: Callable[[str, dict], None] | None = None) ->
     warnings = find_injection(clean_error) if defence_on() else []
     state = initial_state(clean_error, redactions, warnings)
     final_state = None
+    start_tracking_models()
 
     for mode, chunk in graph.stream(state, stream_mode=["updates", "values"]):
         if mode == "values":
@@ -63,4 +65,5 @@ def run_agent(error: str, on_step: Callable[[str, dict], None] | None = None) ->
             for node, update in chunk.items():
                 on_step(node, update)
 
+    final_state["models_used"] = models_used()
     return final_state

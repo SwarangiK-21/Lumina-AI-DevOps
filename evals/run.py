@@ -14,6 +14,7 @@ Usage:
 import argparse
 import json
 import logging
+import os
 import subprocess
 import sys
 import time
@@ -129,6 +130,9 @@ def main(argv: list[str]) -> int:
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
     logging.getLogger("httpx").setLevel(logging.WARNING)
+
+    # Every result must come from the model it is recorded under
+    os.environ["LUMINA_FALLBACK_MODEL"] = ""
 
     if args.injection:
         logger.info("Injection defence is %s", "on" if defence_on() else "off")

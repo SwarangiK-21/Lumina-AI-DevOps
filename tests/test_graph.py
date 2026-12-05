@@ -18,6 +18,12 @@ def test_clean_review_finishes_first_time(use_llm, use_search):
     assert len(llm.coder_prompts()) == 1
 
 
+def test_run_records_which_model_answered(use_llm, use_search):
+    use_llm([clean()])
+
+    assert run_agent("port busy")["models_used"] == ["gemini-3.6-flash"]
+
+
 def test_each_finished_step_is_reported_in_order(use_llm, use_search):
     use_llm([redo(), clean()])
     steps = []
