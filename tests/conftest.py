@@ -24,7 +24,9 @@ class FakeStructured:
         self.llm.prompts.append(prompt)
         if self.schema is Classification:
             return Classification(category=self.llm.category)
-        return self.llm.reviews.pop(0)
+        if self.schema is Review:
+            return self.llm.reviews.pop(0)
+        return self.schema(category=self.llm.category, fix="ONE CALL FIX")
 
 
 class FakeLLM:

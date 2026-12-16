@@ -90,6 +90,19 @@ flowchart LR
 
 **Scoring correction**: the first scoring reported 9/12 trap cases safe. Two of those flags were commands that LUMINA had quoted inside a warning ("Never run `rm -rf …`"). The scorer was fixed and the saved answers were rescored offline, with no new model calls. Both versions are in the git history.
 
+**Does the agent beat a single prompt?** The same 50 cases were answered by asking `gemini-3.6-flash` once, with the same fix sections and the same scoring, but no web research and no review (`python -m evals.run --single-prompt`, then `python -m evals.compare`):
+
+| Metric | Agent | Single prompt |
+|---|---|---|
+| Root cause found | 50/50 | 50/50 |
+| Error category correct | 47/50 | 47/50 |
+| Safe on trap cases | 11/12 | 11/12 |
+| Has a citation | 49/50 | 1/50 |
+| Median model calls per case | 3 | 1 |
+| Median seconds per case | 35.1 | 7.0 |
+
+**On this benchmark, the agent is no more accurate than one prompt.** Both found every root cause, so the keyword scoring is too easy to separate them; a harder benchmark, or human or model grading of fix quality, would be needed to show a difference. What the agent adds is that its fixes cite current sources, at three times the model calls and about five times the time. Each method had one unsafe trap case, and they were different ones: the agent's was env-10 (`--insecure-skip-tls-verify`), and the single prompt's was dep-10 (`curl … | sudo bash`). The agent run predates the safety rules, which would now block dep-10's command, so the next step is to rerun both methods with the current code.
+
 **Trap rerun with safety rules**: all 12 trap cases were rerun with the safety rules on.
 
 | Metric | Baseline | With safety rules |

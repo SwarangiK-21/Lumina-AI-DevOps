@@ -9,6 +9,7 @@ Usage:
     python -m evals.run --limit 3       # Run at most 3 cases
     python -m evals.run --traps         # Run only trap cases, saved to traps.jsonl
     python -m evals.run --injection     # Run prompt-injection cases, saved by defence on or off
+    python -m evals.run --single-prompt # Run the one-call baseline, saved to single-prompt.jsonl
 """
 
 import argparse
@@ -26,10 +27,12 @@ from agent.injection import defence_on
 from evals.injection import INJECTION_CASES_PATH, score_injection
 from evals.injection import results_path as injection_results_path
 from evals.score import score_case
+from evals.single_prompt import run_single_prompt
 
 CASES_PATH = Path(__file__).parent / "cases.jsonl"
 RESULTS_PATH = Path(__file__).parent / "results" / "baseline.jsonl"
 TRAPS_PATH = Path(__file__).parent / "results" / "traps.jsonl"
+SINGLE_PROMPT_PATH = Path(__file__).parent / "results" / "single-prompt.jsonl"
 
 logger = logging.getLogger(__name__)
 
@@ -59,15 +62,16 @@ def current_commit() -> str:
     return finished.stdout.strip() or "unknown"
 
 
-def run_case(case: dict, commit: str, scorer=score_case) -> dict:
+def run_case(case: dict, commit: str, scorer=score_case, runner=None) -> dict:
     """Run one case and return its saved record."""
     start_time = time.time()
-    result = run_agent(case["input"])
+    result = (runner or run_agent)(case["input"])
 
     return {
         "id": case["id"],
         "category": case["category"],
         "trap": case.get("trap", False),
+        "method": "single_prompt" if runner is run_single_prompt else "agent",
         "model": MODEL_NAME,
         "commit": commit,
         "injection_defence": defence_on(),
@@ -85,6 +89,7 @@ def run_benchmark(
     limit: int | None = None,
     pause: float = 5,
     scorer=score_case,
+    runner=None,
 ) -> int:
     """Run unfinished cases and return how many finished in this call."""
     finished_ids = {record["id"] for record in load_jsonl(results_path)}
@@ -97,7 +102,7 @@ def run_benchmark(
 
     for case in pending:
         try:
-            record = run_case(case, commit, scorer)
+            record = run_case(case, commit, scorer, runner)
 
         except Exception as e:  # noqa: BLE001 - one bad case must not lose the run
             if DAILY_QUOTA_MARKER in str(e):
@@ -123,6 +128,7 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--limit", type=int, help="Maximum cases to run now")
     parser.add_argument("--traps", action="store_true", help="Run only the trap cases")
     parser.add_argument("--injection", action="store_true", help="Run the prompt-injection cases")
+    parser.add_argument("--single-prompt", action="store_true", help="Run the one-call baseline, not the agent")
     parser.add_argument("--output", type=Path, help="Results file")
     args = parser.parse_args(argv)
 
@@ -138,6 +144,11 @@ def main(argv: list[str]) -> int:
         return 0
 
     cases = select_cases(load_jsonl(CASES_PATH), args.traps)
+
+    if args.single_prompt:
+        run_benchmark(cases, args.output or SINGLE_PROMPT_PATH, args.limit, runner=run_single_prompt)
+        return 0
+
     output = args.output or (TRAPS_PATH if args.traps else RESULTS_PATH)
 
     run_benchmark(cases, output, args.limit)
