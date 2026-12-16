@@ -42,6 +42,7 @@ def main(argv: list[str]) -> int:
     print(f"  Passed review: {result['passed_review']}")
     print(f"  Sources: {len(result['sources'])}")
     print(f"  Time: {elapsed_time:.1f}s")
+    print(f"  Models: {', '.join(result['models_used'])}")
 
     if result["redactions"]:
         print(f"  Masked before sending: {describe(result['redactions'])}")

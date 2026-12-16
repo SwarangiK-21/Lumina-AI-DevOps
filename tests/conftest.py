@@ -64,7 +64,7 @@ def redo(feedback="Use a different port"):
 def block_real_services(monkeypatch):
     """Fail any test that forgets to fake a service, and skip retry waits."""
 
-    def blocked():
+    def blocked(*args, **kwargs):
         raise AssertionError("Test tried to create a real service client.")
 
     monkeypatch.setattr(agent.llm, "get_llm", blocked)
@@ -76,7 +76,7 @@ def block_real_services(monkeypatch):
 def use_llm(monkeypatch):
     def install(reviews, **kwargs):
         llm = FakeLLM(reviews, **kwargs)
-        monkeypatch.setattr(agent.llm, "get_llm", lambda: llm)
+        monkeypatch.setattr(agent.llm, "get_llm", lambda *args, **kwargs: llm)
         return llm
 
     return install
