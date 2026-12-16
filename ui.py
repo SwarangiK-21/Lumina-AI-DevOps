@@ -268,12 +268,9 @@ submitted = analyze_column.button("Analyze error", key="analyze_button", type="p
 clear_column.button("Clear", key="clear_button", on_click=clear_page, use_container_width=True)
 
 limit = demo_limit()
-if limit:
-    st.caption(
-        f"Public demo: {live_runs_left(limit)} of {limit} live runs left today for all visitors. "
-        "The examples above show saved results and use none."
-    )
 
+# Filled in after any run below, so the count includes the run just made
+limit_note = st.empty()
 progress = st.empty()
 
 if submitted:
@@ -290,6 +287,12 @@ if submitted:
         )
     else:
         st.session_state.outcome = analyze(error_input, progress)
+
+if limit:
+    limit_note.caption(
+        f"Public demo: {live_runs_left(limit)} of {limit} live runs left today for all visitors. "
+        "The examples above show saved results and use none."
+    )
 
 outcome = st.session_state.get("outcome")
 

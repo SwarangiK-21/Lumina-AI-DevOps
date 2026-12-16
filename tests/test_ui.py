@@ -175,6 +175,17 @@ def test_demo_limit_stops_live_runs_after_the_cap(monkeypatch):
 
     assert calls == ["first"]
     assert any("live runs for this demo are used up" in w.value for w in page.warning)
+    assert any("0 of 1 live runs left" in c.value for c in page.caption)
+
+
+def test_run_count_updates_straight_after_a_live_run(monkeypatch):
+    monkeypatch.setenv("LUMINA_DEMO_DAILY_LIMIT", "3")
+
+    page = open_ui(monkeypatch, lambda error, on_step: agent_result(True, []))
+    page.text_area[0].set_value("boom").run()
+    page.button(key="analyze_button").click().run()
+
+    assert any("2 of 3 live runs left" in c.value for c in page.caption)
 
 
 def test_overlong_input_is_rejected(monkeypatch):
