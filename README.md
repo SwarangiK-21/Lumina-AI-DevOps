@@ -15,6 +15,8 @@ LUMINA turns a pasted DevOps or software error into a cited fix proposal. It cla
 
 LUMINA only proposes fixes. It does not run them or change your systems. Before anything leaves your machine, it masks keys, tokens and passwords in the pasted text.
 
+**[Try the live demo](https://lumina-ai-devops-ubwets8kn3khbmadc2qrzs.streamlit.app/)**: the three examples load saved results from real runs instantly, and a few live runs are available each day for all visitors combined. A live run can take one to three minutes on the free Gemini tier.
+
 <p align="center"><img src="docs/images/ui.jpg" alt="LUMINA interface with a reviewed fix" width="800"></p>
 
 ---
@@ -195,7 +197,7 @@ docker build -t lumina .
 docker run --env-file .env -p 8501:8501 lumina
 ```
 
-**Running a public demo**: the three example buttons show saved results from real runs, so they load instantly and use no quota. Set `LUMINA_DEMO_DAILY_LIMIT=3` to cap live runs per day for all visitors combined, so a public link cannot use up the free-tier quota; input is limited to 5,000 characters. Refresh the saved examples with `python -m scripts.save_examples --refresh`. The `Deploy demo` workflow copies the app to a Hugging Face Space after each change to `main` once the repository has an `HF_TOKEN` secret and an `HF_SPACE` variable.
+**Running a public demo**: the three example buttons show saved results from real runs, so they load instantly and use no quota. Set `LUMINA_DEMO_DAILY_LIMIT=3` to cap live runs per day for all visitors combined, so a public link cannot use up the free-tier quota; input is limited to 5,000 characters. Refresh the saved examples with `python -m scripts.save_examples --refresh`. The live demo runs on Streamlit Community Cloud, which redeploys from `main` automatically; its keys and `LUMINA_DEMO_DAILY_LIMIT` are set in the app's private Secrets settings.
 
 ---
 
